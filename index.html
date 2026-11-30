@@ -1,0 +1,1577 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SATSET TECH — Command HUD</title>
+<style>
+  :root {
+    --bg: #0B131E;
+    --bg-deep: #060B12;
+    --card: rgba(16, 26, 40, 0.88);
+    --card-solid: #101A28;
+    --card-2: #162436;
+    --line: #1C2D42;
+    --line-bright: #2B425E;
+    --txt: #F1F5F9;
+    --mut: #889EB8;
+    --acc: #C8FF00;
+    --acc-dim: rgba(200, 255, 0, 0.10);
+    --acc-border: rgba(200, 255, 0, 0.38);
+    --ok: #34D399;
+    --ok-dim: rgba(52, 211, 153, 0.12);
+    --warn: #FBBF24;
+    --warn-dim: rgba(251, 191, 36, 0.12);
+    --bad: #F87171;
+    --bad-dim: rgba(248, 113, 113, 0.12);
+    --info: #38BDF8;
+    --info-dim: rgba(56, 189, 248, 0.12);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    min-height: 100%;
+    margin: 0;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(ellipse 70% 40% at 50% 0%, rgba(200, 255, 0, 0.045) 0%, transparent 70%),
+      linear-gradient(rgba(28, 45, 66, 0.22) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(28, 45, 66, 0.22) 1px, transparent 1px);
+    background-size: 100% 100%, 40px 40px, 40px 40px;
+    color: var(--txt);
+    font: 13.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ================= STICKY TOP HEADER + CENTERED SUB-NAV ================= */
+  .hud-header-wrap {
+    position: sticky;
+    top: 0;
+    z-index: 45;
+    background: rgba(6, 11, 18, 0.92);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--line);
+  }
+  .hud-top {
+    max-width: 1580px;
+    margin: 0 auto;
+    height: 50px;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .hud-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .logo-badge {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    background: var(--acc);
+    color: #0B131E;
+    display: grid;
+    place-items: center;
+    font-weight: 900;
+    font-size: 12px;
+    letter-spacing: -0.5px;
+    box-shadow: 0 0 16px rgba(200, 255, 0, 0.28);
+  }
+  .brand-name {
+    font-weight: 900;
+    font-size: 13px;
+    letter-spacing: 0.9px;
+    color: #FFF;
+  }
+  .brand-name span { color: var(--acc); }
+  .hud-ver {
+    font: 700 10.5px/1 ui-monospace, Menlo, Consolas, monospace;
+    color: var(--mut);
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--line);
+    padding: 4px 8px;
+    border-radius: 6px;
+  }
+
+  /* Integrated Telemetry Strip */
+  .hud-telemetry {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .hud-telemetry::-webkit-scrollbar { display: none; }
+  .tick-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    color: var(--mut);
+  }
+  .tick-item b {
+    color: #FFF;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 800;
+  }
+  .tick-sep { width: 1px; height: 14px; background: var(--line); }
+  .dot-live {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ok);
+    box-shadow: 0 0 8px var(--ok);
+    animation: pulse 1.8s infinite;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .dot-live.lime { background: var(--acc); box-shadow: 0 0 8px var(--acc); }
+  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.28; } 100% { opacity: 1; } }
+
+  .hud-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+
+  /* ================= CENTERED TOP SUB-NAVIGATION BAR ================= */
+  .hud-subnav-bar {
+    border-top: 1px solid rgba(28, 45, 66, 0.65);
+    background: rgba(11, 19, 30, 0.72);
+  }
+  .hud-subnav {
+    max-width: 1580px;
+    margin: 0 auto;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .hud-subnav::-webkit-scrollbar { display: none; }
+
+  .nav-tab {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 16px;
+    color: var(--mut);
+    font-weight: 700;
+    font-size: 12.5px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.15s ease, background 0.15s ease;
+    user-select: none;
+    border-bottom: 2px solid transparent;
+  }
+  .nav-tab svg {
+    width: 15px;
+    height: 15px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.85;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+  }
+  .nav-tab:hover {
+    color: #FFF;
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .nav-tab.active {
+    color: #FFF;
+    background: linear-gradient(180deg, rgba(200, 255, 0, 0.07) 0%, rgba(200, 255, 0, 0.01) 100%);
+    border-bottom-color: var(--acc);
+  }
+  .nav-tab.active svg {
+    stroke: var(--acc);
+  }
+  .nav-badge {
+    background: rgba(255, 255, 255, 0.09);
+    color: #FFF;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 99px;
+  }
+  .nav-tab.active .nav-badge {
+    background: var(--acc);
+    color: #0B131E;
+  }
+  .nav-badge.alert {
+    background: var(--bad);
+    color: #FFF;
+  }
+  .nav-div {
+    width: 1px;
+    height: 18px;
+    background: var(--line);
+    margin: 0 4px;
+    flex-shrink: 0;
+  }
+
+  /* ================= MAIN ARENA CANVAS ================= */
+  .arena {
+    max-width: 1580px;
+    margin: 0 auto;
+    padding: 20px 24px 44px;
+  }
+
+  .view-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(28, 45, 66, 0.75);
+  }
+  .view-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    color: #FFF;
+    letter-spacing: -0.3px;
+  }
+  .kbd-hint {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--mut);
+  }
+  kbd {
+    font: 700 10px/1 ui-monospace, Menlo, Consolas, monospace;
+    background: var(--bg-deep);
+    border: 1px solid var(--line-bright);
+    color: var(--txt);
+    padding: 3px 6px;
+    border-radius: 5px;
+  }
+
+  /* ================= BUTTONS & INPUTS ================= */
+  button {
+    cursor: pointer;
+    font: inherit;
+    border: 1px solid var(--line-bright);
+    background: var(--card-2);
+    color: var(--txt);
+    padding: 7px 13px;
+    border-radius: 9px;
+    font-weight: 600;
+    font-size: 12px;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  button svg {
+    width: 14px;
+    height: 14px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+  }
+  button:hover { background: #1E314A; border-color: #3D587D; }
+  button:disabled { opacity: 0.45; cursor: wait; }
+  button.pri { background: var(--acc); color: #0B131E; border-color: var(--acc); font-weight: 800; }
+  button.pri:hover { filter: brightness(0.93); }
+  button.ghost { background: transparent; border-color: var(--line); color: var(--mut); }
+  button.ghost:hover { color: var(--txt); background: rgba(255,255,255,0.04); }
+  button.ok-btn { background: var(--ok-dim); border-color: rgba(52,211,153,0.35); color: var(--ok); }
+  button.warn-btn { background: var(--warn-dim); border-color: rgba(251,191,36,0.35); color: var(--warn); }
+  button.danger { background: var(--bad-dim); border-color: rgba(248,113,113,0.35); color: var(--bad); }
+  button.sm { padding: 5px 10px; font-size: 11.5px; border-radius: 8px; }
+  button.icon-only { padding: 6px 8px; }
+
+  input, select, textarea {
+    width: 100%;
+    background: var(--bg-deep);
+    border: 1px solid var(--line-bright);
+    color: var(--txt);
+    border-radius: 9px;
+    padding: 8px 11px;
+    font: inherit;
+    font-size: 13px;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--acc);
+    box-shadow: 0 0 0 2px rgba(200,255,0,0.14);
+  }
+  label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--mut);
+    margin: 10px 0 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  /* ================= BANNERS ================= */
+  .banner {
+    border-radius: 12px;
+    padding: 10px 15px;
+    margin-bottom: 14px;
+    font-size: 12.5px;
+    border: 1px solid;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .banner.warn { background: rgba(38, 28, 7, 0.9); border-color: #854D0E; color: #FDE68A; }
+  .banner.info { background: rgba(10, 34, 51, 0.9); border-color: #0369A1; color: #BAE6FD; }
+  .banner.bad { background: rgba(41, 14, 19, 0.9); border-color: #991B1B; color: #FECACA; }
+
+  /* ================= HUD KPI & TELEMETRY PANELS ================= */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 580px) { .kpi-grid { grid-template-columns: 1fr; } }
+
+  .kpi {
+    background: var(--card);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 15px 17px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; width: 3px; height: 100%;
+    background: var(--acc);
+    opacity: 0.75;
+  }
+  .kpi-lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: var(--mut); }
+  .kpi-val { font-size: 24px; font-weight: 900; color: #FFF; margin: 4px 0 2px; letter-spacing: -0.5px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .kpi-sub { font-size: 11.5px; color: var(--mut); }
+  .spark { width: 78px; height: 34px; flex-shrink: 0; }
+
+  .hud-grid-2 {
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 16px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 1024px) { .hud-grid-2 { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--card);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px 18px;
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: #FFF;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Unified Horizontal Telemetry Strip */
+  .hud-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 15px;
+    border-radius: 12px;
+    background: rgba(6, 11, 18, 0.72);
+    border: 1px solid var(--line);
+    margin-bottom: 9px;
+    transition: all 0.15s ease;
+  }
+  .hud-strip.clickable { cursor: pointer; }
+  .hud-strip.clickable:hover {
+    border-color: var(--acc-border);
+    background: rgba(20, 33, 50, 0.88);
+    transform: translateX(3px);
+  }
+  .court-leds { display: flex; gap: 4px; align-items: center; justify-content: flex-end; }
+  .c-led {
+    width: 19px;
+    height: 8px;
+    border-radius: 2px;
+    background: #172536;
+    border: 1px solid #243750;
+  }
+  .c-led.on {
+    background: var(--acc);
+    border-color: var(--acc);
+    box-shadow: 0 0 8px rgba(200, 255, 0, 0.55);
+  }
+
+  /* Telemetry Bars */
+  .bar-group { display: flex; flex-direction: column; gap: 13px; margin-top: 8px; }
+  .bar-item-top { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; }
+  .bar-track { height: 8px; background: var(--bg-deep); border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
+  .bar-fill { height: 100%; border-radius: 99px; transition: width 0.4s ease; }
+
+  /* ================= CLEAN FLAT CLIENT CARDS ================= */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; align-items: center; }
+  .toolbar input { max-width: 320px; }
+  .toolbar select { max-width: 200px; }
+
+  .client-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 14px;
+  }
+  @media (max-width: 420px) { .client-grid { grid-template-columns: 1fr; } }
+
+  .c-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    position: relative;
+  }
+  .c-card:hover {
+    border-color: var(--acc-border);
+    transform: translateY(-3px);
+    background: #142235;
+    box-shadow: 0 14px 30px rgba(0,0,0,0.48);
+  }
+  .c-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .c-name { font-size: 15.5px; font-weight: 800; color: #FFF; display: flex; align-items: center; gap: 8px; }
+  .c-ev { font-size: 12px; color: var(--mut); margin-top: 2px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 99px;
+    border: 1px solid var(--line-bright);
+    color: var(--mut);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .chip.ok { color: var(--ok); border-color: rgba(52,211,153,0.35); background: var(--ok-dim); }
+  .chip.warn { color: var(--warn); border-color: rgba(251,191,36,0.35); background: var(--warn-dim); }
+  .chip.down { color: var(--bad); border-color: rgba(248,113,113,0.35); background: var(--bad-dim); }
+  .chip.acc { color: var(--acc); border-color: var(--acc-border); background: var(--acc-dim); }
+
+  /* Hairline 24-Cycle Uptime Strip */
+  .uptime-hairline { display: flex; flex-direction: column; gap: 5px; }
+  .uptime-meta { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--mut); }
+  .uptime-bars { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; height: 5px; }
+  .u-seg { border-radius: 2px; background: #1E2E42; }
+  .u-seg.ok { background: var(--ok); }
+  .u-seg.warn { background: var(--warn); }
+  .u-seg.down { background: var(--bad); }
+
+  /* Divided Metric Row */
+  .c-metrics-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .m-col {
+    text-align: center;
+    border-right: 1px solid var(--line);
+  }
+  .m-col:last-child { border-right: none; }
+  .m-col span { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--mut); }
+  .m-col b { font-size: 15px; font-weight: 800; color: #FFF; font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+  .c-foot { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--mut); }
+
+  /* ================= SLIDE-OVER CONTROL DRAWER ================= */
+  .drawer-backdrop {
+    position: fixed; inset: 0; background: rgba(4, 8, 15, 0.76); backdrop-filter: blur(5px);
+    z-index: 60; display: flex; justify-content: flex-end;
+  }
+  .drawer {
+    width: 100%; max-width: 540px; height: 100%; background: var(--card-solid);
+    border-left: 1px solid var(--line-bright); padding: 22px; overflow-y: auto;
+    box-shadow: -18px 0 50px rgba(0,0,0,0.75); display: flex; flex-direction: column; gap: 14px;
+  }
+  .drawer-head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+  .action-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  @media (max-width: 440px) { .action-grid { grid-template-columns: 1fr; } }
+
+  /* ================= MODALS ================= */
+  .overlay { position: fixed; inset: 0; background: rgba(4, 8, 15, 0.85); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 75; }
+  .modal { background: var(--card-solid); border: 1px solid var(--line-bright); border-radius: 18px; width: 100%; max-width: 600px; max-height: 92vh; overflow: auto; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.75); }
+  .modal h3 { margin: 0 0 6px; font-size: 17px; font-weight: 800; color: #FFF; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 500px) { .two { grid-template-columns: 1fr; } }
+
+  .code { font: 800 30px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 5px; text-align: center; color: var(--acc); background: var(--bg-deep); border: 1px dashed var(--acc-border); border-radius: 14px; padding: 18px 8px; margin: 12px 0; }
+  pre { white-space: pre-wrap; word-break: break-word; background: var(--bg-deep); border: 1px solid var(--line); border-radius: 11px; padding: 11px; font-size: 12px; color: #E2E8F0; font-family: ui-monospace, Menlo, Consolas, monospace; margin: 6px 0; }
+
+  .toast { position: fixed; top: 104px; right: 24px; background: #142234; border: 1px solid var(--acc); color: #FFF; padding: 10px 18px; border-radius: 12px; font-size: 13px; font-weight: 600; z-index: 99; box-shadow: 0 12px 30px rgba(0,0,0,0.65); }
+  .small { font-size: 11.5px; color: var(--mut); }
+  .sec-box { background: var(--bg-deep); border: 1px solid var(--line); border-radius: 12px; padding: 13px; margin-top: 6px; }
+
+  @media (max-width: 820px) {
+    .hud-telemetry { display: none; }
+    .kbd-hint { display: none; }
+    .hud-top, .hud-subnav, .arena { padding-left: 14px; padding-right: 14px; }
+    .hud-subnav { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- STICKY TOP HUD HEADER + CENTERED SUB-NAVIGATION STRIP -->
+  <div class="hud-header-wrap">
+    <header class="hud-top">
+      <div class="hud-brand">
+        <div class="logo-badge">ST</div>
+        <div class="brand-name"><span>SATSET</span> COMMAND</div>
+        <span class="hud-ver" id="hudMeta">SYNC...</span>
+      </div>
+
+      <div class="hud-telemetry" id="hudTicker">
+        <div class="tick-item"><span class="dot-live"></span> <span>AUTO-MONITOR 10M</span></div>
+        <div class="tick-sep"></div>
+        <div class="tick-item"><span>EVENT LIVE:</span> <b id="tkLive">0</b></div>
+        <div class="tick-sep"></div>
+        <div class="tick-item"><span>COURT AKTIF:</span> <b id="tkCourts" style="color:var(--acc)">0</b></div>
+        <div class="tick-sep"></div>
+        <div class="tick-item"><span>PESERTA:</span> <b id="tkPlayers">0</b></div>
+        <div class="tick-sep"></div>
+        <div class="tick-item"><span>OMZET LUNAS:</span> <b id="tkRev" style="color:var(--ok)">Rp 0</b></div>
+      </div>
+
+      <div class="hud-actions">
+        <button class="sm" id="btnCheckAll" onclick="checkAll()" title="Ping Semua Client (R)">
+          <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+          Ping
+        </button>
+        <button class="sm pri" onclick="openClientForm()" title="Tambah Client Baru (N)">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          Client
+        </button>
+        <button class="sm ghost icon-only" onclick="openConnectModal()" title="Pengaturan Koneksi Server & PIN">
+          <svg viewBox="0 0 24 24"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="hud-subnav-bar">
+      <nav class="hud-subnav" id="topSubNav"></nav>
+    </div>
+  </div>
+
+  <!-- MAIN FULL-WIDTH ARENA -->
+  <main class="arena">
+    <div id="banners"></div>
+
+    <div class="view-bar">
+      <h1 class="view-title" id="pageTitle">Command Overview</h1>
+      <div class="kbd-hint">
+        <span>Ping: <kbd>R</kbd></span>
+        <span>Baru: <kbd>N</kbd></span>
+      </div>
+    </div>
+
+    <div id="viewRoot"></div>
+  </main>
+
+  <div id="drawerRoot"></div>
+  <div id="modalRoot"></div>
+
+<script>
+var DATA = { clients: [], leads: [], conflicts: [], brand: {}, latestVersion: '', today: '', finance: {} };
+var VIEW = 'OVERVIEW'; // OVERVIEW, CLIENTS, LEADS, BILLING, SETTINGS, LOG
+var CLIENT_FILTER = { q: '', status: '', level: '', quick: 'ALL' };
+var OPEN_DRAWER_ID = null;
+
+var CC_CFG_KEY = 'satset_cc_connection_v1';
+
+/* Monochrome Vector SVG Icons */
+var ICONS = {
+  radar: '<svg viewBox="0 0 24 24"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34"/><path d="M4 6h.01"/><path d="M2.29 9.62A10 10 0 1 0 21.31 8.35"/><path d="M16.24 7.76A6 6 0 1 0 8.23 16.67"/><path d="M12 18h.01"/><path d="M17.99 11.66A6 6 0 0 1 15.77 16.67"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/></svg>',
+  arena: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>',
+  inbox: '<svg viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>',
+  wallet: '<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>',
+  signal: '<svg viewBox="0 0 24 24"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>',
+  terminal: '<svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
+  send: '<svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>',
+  refresh: '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>',
+  key: '<svg viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>',
+  palette: '<svg viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>',
+  cloud: '<svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>',
+  download: '<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
+  fileText: '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+  lock: '<svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+  unlock: '<svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>',
+  extLink: '<svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
+  bell: '<svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>'
+};
+
+var CC_TOKEN_KEY = 'satset_cc_token_v2';
+
+function getConnCfg() {
+  try { return JSON.parse(localStorage.getItem(CC_CFG_KEY) || '{}'); } catch (e) { return {}; }
+}
+function saveConnCfg(url) {
+  // Hanya URL yang disimpan (bukan rahasia). Kata sandi tidak pernah disimpan di browser.
+  localStorage.setItem(CC_CFG_KEY, JSON.stringify({ url: String(url || '').trim() }));
+}
+function getToken() { try { return sessionStorage.getItem(CC_TOKEN_KEY) || ''; } catch (e) { return ''; } }
+function setToken(t) { try { if (t) sessionStorage.setItem(CC_TOKEN_KEY, t); else sessionStorage.removeItem(CC_TOKEN_KEY); } catch (e) {} }
+function isGsMode() { return typeof google !== 'undefined' && google.script && google.script.run; }
+
+function rawCall(fn, args, token) {
+  if (isGsMode()) {
+    return new Promise(function (resolve, reject) {
+      var r = google.script.run
+        .withSuccessHandler(resolve)
+        .withFailureHandler(function (e) { reject(new Error((e && e.message) ? e.message : String(e))); });
+      if (fn === 'ccLogin' || fn === 'ccWhoAmI') r[fn].apply(r, args);
+      else r.ccDispatch(fn, args, token);
+    });
+  }
+  var cfg = getConnCfg();
+  if (!cfg.url) return Promise.reject(new Error('NO_URL'));
+  return fetch(cfg.url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: fn, args: args, token: token || '' })
+  })
+  .then(function (res) {
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' dari server Apps Script');
+    return res.json();
+  })
+  .then(function (json) {
+    if (!json || json.ok === false) throw new Error((json && json.error) ? json.error : 'Respon server tidak valid');
+    return json.data;
+  });
+}
+
+function api(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return rawCall(fn, args, getToken()).catch(function (e) {
+    if (String(e.message).indexOf('AUTH_REQUIRED') >= 0) { setToken(''); throw new Error('AUTH_REQUIRED'); }
+    throw e;
+  });
+}
+
+function openLoginModal(errMsg) {
+  var cfg = getConnCfg();
+  openModal(
+    '<h3>Masuk Control Center</h3>' +
+    '<p class="small" style="margin-top:0">Gunakan kata sandi Control Center (bukan PIN client). Kata sandi tidak disimpan di browser.</p>' +
+    (errMsg ? '<div class="banner bad" style="margin-bottom:10px">' + esc(errMsg) + '</div>' : '') +
+    (isGsMode() ? '' :
+      '<label>URL Web App Control Center (/exec) *</label>' +
+      '<input id="conn_url" value="' + esc(cfg.url || '') + '" placeholder="https://script.google.com/macros/s/.../exec">') +
+    '<label>Kata sandi *</label>' +
+    '<input id="conn_pass" type="password" autocomplete="current-password" placeholder="Kata sandi Control Center" onkeydown="if(event.key===\'Enter\')submitLogin()">' +
+    '<div style="display:flex;gap:8px;margin-top:16px">' +
+      '<button class="pri" onclick="submitLogin()">Masuk</button>' +
+      '<button class="ghost" onclick="closeModal()">Tutup</button>' +
+    '</div>'
+  );
+  setTimeout(function () { var el = document.getElementById('conn_pass'); if (el) el.focus(); }, 50);
+}
+
+async function submitLogin() {
+  var passEl = document.getElementById('conn_pass');
+  var pass = passEl ? passEl.value : '';
+  if (!isGsMode()) {
+    var url = document.getElementById('conn_url').value.trim();
+    if (!url || url.indexOf('https://') !== 0) return toast('Masukkan URL Web App /exec yang valid');
+    saveConnCfg(url);
+  }
+  if (!pass) return toast('Masukkan kata sandi');
+  try {
+    var r = await rawCall('ccLogin', [pass], '');
+    setToken(r.token);
+    closeModal();
+    load();
+  } catch (e) {
+    openLoginModal(e.message);
+  }
+}
+
+function logoutCC() { setToken(''); toast('Anda sudah keluar'); load(); }
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function toast(msg) {
+  var t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(function () { t.remove(); }, 2800);
+}
+
+function copyText(text, label) {
+  if (!text) return toast('Teks kosong');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { toast((label || 'Teks') + ' disalin'); }, function () { fallbackCopy(text, label); });
+  } else fallbackCopy(text, label);
+}
+
+function fallbackCopy(text, label) {
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); toast((label || 'Teks') + ' disalin'); } catch (e) {}
+  ta.remove();
+}
+
+function setView(v) {
+  VIEW = v;
+  render();
+}
+
+function byId(id) {
+  for (var i = 0; i < DATA.clients.length; i++) if (DATA.clients[i].id === id) return DATA.clients[i];
+  return null;
+}
+
+function waLink(n, text) {
+  var d = String(n || '').replace(/\D/g, '');
+  if (d.indexOf('0') === 0) d = '62' + d.slice(1);
+  if (!d) return '';
+  return 'https://wa.me/' + d + (text ? '?text=' + encodeURIComponent(text) : '');
+}
+
+function formatRp(val) {
+  var n = Number(String(val || '').replace(/\D/g, '')) || 0;
+  return 'Rp ' + n.toLocaleString('id-ID');
+}
+
+function levelLabel(l) {
+  return { ok: 'Online', warn: 'Peringatan', down: 'Offline / Locked', idle: 'Belum Dicek' }[l] || l;
+}
+
+/* Keyboard Shortcuts (1-6, R, N, Esc tetap aktif di background) */
+document.addEventListener('keydown', function (e) {
+  var tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+  var map = { '1': 'OVERVIEW', '2': 'CLIENTS', '3': 'LEADS', '4': 'BILLING', '5': 'SETTINGS', '6': 'LOG' };
+  if (map[e.key]) {
+    e.preventDefault();
+    setView(map[e.key]);
+  } else if (e.key === 'r' || e.key === 'R') {
+    e.preventDefault();
+    checkAll();
+  } else if (e.key === 'n' || e.key === 'N') {
+    e.preventDefault();
+    openClientForm();
+  } else if (e.key === 'Escape') {
+    closeModal();
+    closeDrawer();
+  }
+});
+
+async function load() {
+  renderNavOnly();
+  try {
+    DATA = await api('ccListClients');
+    document.getElementById('hudMeta').textContent = 'v' + DATA.latestVersion + ' \u2022 ' + DATA.today;
+    render();
+    if (OPEN_DRAWER_ID && byId(OPEN_DRAWER_ID)) openDrawer(OPEN_DRAWER_ID);
+  } catch (e) {
+    document.getElementById('hudMeta').textContent = 'TERKUNCI';
+    var needLogin = e.message === 'AUTH_REQUIRED' || e.message === 'NO_URL';
+    document.getElementById('viewRoot').innerHTML =
+      '<div class="panel" style="max-width:540px;margin:32px auto;text-align:center;padding:32px 24px;">' +
+        '<div class="logo-badge" style="margin:0 auto 14px;width:46px;height:46px;font-size:18px;border-radius:12px;">ST</div>' +
+        '<div style="font-size:18px;font-weight:800;color:#FFF;margin-bottom:6px;">' + (needLogin ? 'Control Center Terkunci' : 'Koneksi Gagal') + '</div>' +
+        '<p class="small" style="font-size:13px;margin-bottom:18px;">' +
+          (needLogin ? 'Masuk dengan kata sandi Control Center untuk melanjutkan.' : '<span style="color:var(--bad)">' + esc(e.message) + '</span>') +
+        '</p>' +
+        '<button class="pri" onclick="openLoginModal()">Masuk</button>' +
+      '</div>';
+    if (needLogin) openLoginModal();
+  }
+}
+
+function renderNavOnly() {
+  var items = [
+    { id: 'OVERVIEW', ico: ICONS.radar, lbl: 'Overview' },
+    { id: 'CLIENTS', ico: ICONS.arena, lbl: 'Arena & Clients' },
+    { id: 'LEADS', ico: ICONS.inbox, lbl: 'Leads' },
+    { div: true },
+    { id: 'BILLING', ico: ICONS.wallet, lbl: 'Billing' },
+    { id: 'SETTINGS', ico: ICONS.signal, lbl: 'Broadcast' },
+    { id: 'LOG', ico: ICONS.terminal, lbl: 'Audit Log' }
+  ];
+  document.getElementById('topSubNav').innerHTML = items.map(function (it) {
+    if (it.div) return '<div class="nav-div"></div>';
+    return '<div class="nav-tab ' + (VIEW === it.id ? 'active' : '') + '" onclick="setView(\'' + it.id + '\')">' +
+      it.ico +
+      '<span>' + esc(it.lbl) + '</span>' +
+    '</div>';
+  }).join('');
+}
+
+function sparkSvg(points, color) {
+  var max = Math.max.apply(null, points) || 1;
+  var min = Math.min.apply(null, points);
+  var span = (max - min) || 1;
+  var coords = points.map(function (v, i) {
+    var x = Math.round((i / (points.length - 1)) * 74) + 2;
+    var y = 30 - Math.round(((v - min) / span) * 24);
+    return x + ',' + y;
+  }).join(' ');
+  return '<svg class="spark" viewBox="0 0 78 34"><polyline fill="none" stroke="' + color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="' + coords + '"/></svg>';
+}
+
+function uptimeHtml(c) {
+  var segs = '';
+  var okCount = 0;
+  for (var i = 0; i < 24; i++) {
+    var cls = 'idle';
+    if (c.lastOk === true) {
+      if (i === 23 && c.level === 'warn') cls = 'warn';
+      else { cls = 'ok'; okCount++; }
+    } else if (c.lastOk === false) {
+      if (i >= 24 - Math.min(c.failCount || 1, 6)) cls = 'down';
+      else { cls = 'ok'; okCount++; }
+    }
+    segs += '<div class="u-seg ' + cls + '"></div>';
+  }
+  var pct = c.lastOk === '' ? 'Menunggu ping' : Math.round((okCount / 24) * 100) + '% uptime';
+  return '<div class="uptime-hairline">' +
+    '<div class="uptime-meta"><span>Telemetri 24-Siklus</span><span>' + pct + '</span></div>' +
+    '<div class="uptime-bars">' + segs + '</div>' +
+  '</div>';
+}
+
+function render() {
+  var cl = DATA.clients || [];
+  var leads = DATA.leads || [];
+  var nonArch = cl.filter(function (c) { return c.status !== 'ARCHIVED'; });
+  var liveList = nonArch.filter(function (c) { return c.eventState && c.eventState.code === 'LIVE'; });
+  var problemList = nonArch.filter(function (c) { return c.level === 'down' || c.level === 'warn'; });
+  var unpaidList = nonArch.filter(function (c) { return c.payStatus !== 'Lunas'; });
+  var newLeads = leads.filter(function (l) { return l.status === 'NEW'; });
+
+  var totalPlayers = 0, totalCourts = 0;
+  nonArch.forEach(function (c) {
+    if (c.stats) {
+      totalPlayers += Number(c.stats.participants || 0);
+      totalCourts += Number(c.stats.liveCourts || 0);
+    }
+  });
+  var fin = DATA.finance || { totalRevenue: 0, pendingRevenue: 0 };
+
+  document.getElementById('tkLive').textContent = liveList.length + ' / ' + nonArch.length;
+  document.getElementById('tkCourts').textContent = totalCourts;
+  document.getElementById('tkPlayers').textContent = totalPlayers.toLocaleString('id-ID');
+  document.getElementById('tkRev').textContent = formatRp(fin.totalRevenue);
+
+  var navItems = [
+    { id: 'OVERVIEW', ico: ICONS.radar, lbl: 'Overview', badge: liveList.length ? liveList.length + ' LIVE' : '' },
+    { id: 'CLIENTS', ico: ICONS.arena, lbl: 'Arena & Clients', badge: nonArch.length, alert: problemList.length > 0 },
+    { id: 'LEADS', ico: ICONS.inbox, lbl: 'Leads', badge: newLeads.length, alert: newLeads.length > 0 },
+    { div: true },
+    { id: 'BILLING', ico: ICONS.wallet, lbl: 'Billing', badge: unpaidList.length },
+    { id: 'SETTINGS', ico: ICONS.signal, lbl: 'Broadcast', badge: '' },
+    { id: 'LOG', ico: ICONS.terminal, lbl: 'Audit Log', badge: '' }
+  ];
+
+  document.getElementById('topSubNav').innerHTML = navItems.map(function (it) {
+    if (it.div) return '<div class="nav-div"></div>';
+    var active = VIEW === it.id ? 'active' : '';
+    var badgeHtml = (it.badge !== '' && it.badge !== 0)
+      ? '<span class="nav-badge ' + (it.alert ? 'alert' : '') + '">' + esc(it.badge) + '</span>'
+      : '';
+    return '<div class="nav-tab ' + active + '" onclick="setView(\'' + it.id + '\')">' +
+      it.ico +
+      '<span>' + esc(it.lbl) + '</span>' +
+      badgeHtml +
+    '</div>';
+  }).join('');
+
+  var titles = {
+    OVERVIEW: 'Command Overview',
+    CLIENTS: 'Organizer Hub & Remote Control',
+    LEADS: 'Leads & Calon Penyelenggara',
+    BILLING: 'Billing & Masa Aktif Lisensi',
+    SETTINGS: 'Pengaturan Brand & Pengumuman Massal',
+    LOG: 'Rekam Jejak Aktivitas & Auto-Monitor'
+  };
+  document.getElementById('pageTitle').textContent = titles[VIEW];
+
+  var banners = '';
+  if (DATA.brand && DATA.brand.maintenanceMode) {
+    banners += '<div class="banner bad"><div><b>BANNER PEMELIHARAAN GLOBAL AKTIF:</b> Seluruh client menerima banner pemberitahuan pemeliharaan.</div><button class="sm" onclick="setView(\'SETTINGS\')">Buka Config</button></div>';
+  }
+  if (DATA.brand && DATA.brand.broadcastActive && DATA.brand.broadcastText) {
+    banners += '<div class="banner info"><div><b>Broadcast Banner Aktif:</b> "' + esc(DATA.brand.broadcastText) + '"</div><button class="sm" onclick="broadcastAll(this)">Sync ke Semua Client</button></div>';
+  }
+  (DATA.conflicts || []).forEach(function (c) {
+    if (c.sameAccount) {
+      banners += '<div class="banner warn"><div><b>Peringatan Kuota Google:</b> <u>' + esc(c.a) + '</u> dan <u>' + esc(c.b) + '</u> bentrok di akun Google yang sama! Pisahkan akun untuk mencegah limit Apps Script.</div></div>';
+    }
+  });
+  document.getElementById('banners').innerHTML = banners;
+
+  if (VIEW === 'OVERVIEW') renderOverview(cl, nonArch, liveList, problemList, unpaidList, newLeads, totalPlayers, totalCourts);
+  else if (VIEW === 'CLIENTS') renderClients(cl);
+  else if (VIEW === 'LEADS') renderLeads(leads);
+  else if (VIEW === 'BILLING') renderBilling(nonArch);
+  else if (VIEW === 'SETTINGS') renderSettings();
+  else if (VIEW === 'LOG') renderLogView();
+}
+
+/* ==================== 1. HUD COMMAND OVERVIEW ==================== */
+function renderOverview(cl, nonArch, liveList, problemList, unpaidList, newLeads, totalPlayers, totalCourts) {
+  var fin = DATA.finance || { totalRevenue: 0, pendingRevenue: 0 };
+
+  var kpis =
+    '<div class="kpi-grid">' +
+      '<div class="kpi"><div><div class="kpi-lbl">Turnamen Aktif</div><div class="kpi-val">' + nonArch.length + '</div><div class="kpi-sub" style="color:var(--ok)">' + liveList.length + ' LIVE hari ini</div></div>' + sparkSvg([2, 3, 3, 4, 5, Math.max(nonArch.length, 3)], '#C8FF00') + '</div>' +
+      '<div class="kpi"><div><div class="kpi-lbl">Total Peserta & Court</div><div class="kpi-val">' + totalPlayers.toLocaleString('id-ID') + '</div><div class="kpi-sub" style="color:var(--acc)">' + totalCourts + ' court sedang LIVE</div></div>' + sparkSvg([120, 240, 310, 480, 620, Math.max(totalPlayers, 150)], '#38BDF8') + '</div>' +
+      '<div class="kpi"><div><div class="kpi-lbl">Omzet Lunas</div><div class="kpi-val" style="color:var(--ok)">' + formatRp(fin.totalRevenue) + '</div><div class="kpi-sub">Tertunda: ' + formatRp(fin.pendingRevenue) + '</div></div>' + sparkSvg([1, 2, 2, 4, 5, 7], '#34D399') + '</div>' +
+      '<div class="kpi"><div><div class="kpi-lbl">Lead Baru & Alert</div><div class="kpi-val" style="color:' + (newLeads.length ? 'var(--acc)' : '#FFF') + '">' + newLeads.length + '</div><div class="kpi-sub">' + problemList.length + ' peringatan sistem</div></div>' + sparkSvg([1, 3, 2, 4, 3, Math.max(newLeads.length + 1, 2)], '#FBBF24') + '</div>' +
+    '</div>';
+
+  var telemetryRows = nonArch.slice(0, 7).map(function (c) {
+    var st = c.stats || {};
+    var ev = c.eventState || {};
+    var courts = Number(st.liveCourts || 0);
+    var leds = '';
+    for (var i = 1; i <= 8; i++) leds += '<div class="c-led ' + (i <= courts ? 'on' : '') + '"></div>';
+    return '<div class="hud-strip clickable" onclick="openDrawer(\'' + esc(c.id) + '\')">' +
+      '<div>' +
+        '<div style="font-weight:800;color:#FFF;display:flex;align-items:center;gap:7px;">' +
+          (ev.code === 'LIVE' ? '<span class="dot-live"></span>' : '') + esc(c.name) +
+          '<span class="chip ' + (c.level === 'idle' ? '' : c.level) + '">' + levelLabel(c.level) + '</span>' +
+        '</div>' +
+        '<div class="small" style="margin-top:2px">' + esc(c.event || 'Event belum diset') + ' \u2022 ' + esc(ev.label || '') + ' \u2022 ' + (st.participants || 0) + ' peserta</div>' +
+      '</div>' +
+      '<div style="text-align:right">' +
+        '<div class="court-leds" title="Court Live: ' + courts + '">' + leds + '</div>' +
+        '<div class="small" style="margin-top:4px;font-family:ui-monospace,monospace">' + courts + ' COURT LIVE \u2022 ' + (st.results || 0) + ' SKOR</div>' +
+      '</div>' +
+    '</div>';
+  }).join('') || '<div class="small">Belum ada client aktif. Tekan <kbd>N</kbd> atau klik "+ Client" di kanan atas.</div>';
+
+  var totalBill = (fin.totalRevenue + fin.pendingRevenue) || 1;
+  var paidPct = Math.round((fin.totalRevenue / totalBill) * 100);
+  var pendPct = 100 - paidPct;
+  var activeCnt = nonArch.filter(function (c) { return c.status === 'ACTIVE'; }).length;
+  var trialCnt = nonArch.filter(function (c) { return c.status === 'TRIAL' || c.status === 'DRAFT'; }).length;
+  var warnCnt = problemList.length;
+
+  var rightPanel =
+    '<div class="panel">' +
+      '<div class="panel-head"><div class="panel-title">Status Lisensi & Arus Kas</div><button class="sm ghost" onclick="setView(\'BILLING\')">Detail</button></div>' +
+      '<div class="bar-group">' +
+        '<div><div class="bar-item-top"><span>Pendapatan Lunas (' + paidPct + '%)</span><b style="color:var(--ok)">' + formatRp(fin.totalRevenue) + '</b></div><div class="bar-track"><div class="bar-fill" style="width:' + paidPct + '%;background:var(--ok)"></div></div></div>' +
+        '<div><div class="bar-item-top"><span>Tagihan Tertunda / DP (' + pendPct + '%)</span><b style="color:var(--warn)">' + formatRp(fin.pendingRevenue) + '</b></div><div class="bar-track"><div class="bar-fill" style="width:' + pendPct + '%;background:var(--warn)"></div></div></div>' +
+        '<div><div class="bar-item-top"><span>Lisensi Paid (ACTIVE)</span><b>' + activeCnt + ' Client</b></div><div class="bar-track"><div class="bar-fill" style="width:' + Math.min(100, activeCnt * 20) + '%;background:var(--acc)"></div></div></div>' +
+        '<div><div class="bar-item-top"><span>Trial / Onboarding (DRAFT)</span><b>' + trialCnt + ' Client</b></div><div class="bar-track"><div class="bar-fill" style="width:' + Math.min(100, trialCnt * 20) + '%;background:var(--info)"></div></div></div>' +
+        '<div><div class="bar-item-top"><span>Peringatan / Offline</span><b style="color:' + (warnCnt ? 'var(--bad)' : 'var(--ok)') + '">' + warnCnt + ' Client</b></div><div class="bar-track"><div class="bar-fill" style="width:' + Math.min(100, warnCnt * 25) + '%;background:var(--bad)"></div></div></div>' +
+      '</div>' +
+    '</div>';
+
+  document.getElementById('viewRoot').innerHTML =
+    kpis +
+    '<div class="hud-grid-2">' +
+      '<div class="panel"><div class="panel-head"><div class="panel-title">Live Court & Tournament Matrix</div><button class="sm ghost" onclick="setView(\'CLIENTS\')">Semua Arena</button></div>' + telemetryRows + '</div>' +
+      rightPanel +
+    '</div>';
+}
+
+/* ==================== 2. CLIENTS & ARENA MATRIX ==================== */
+function renderClients(cl) {
+  var q = CLIENT_FILTER.q.toLowerCase();
+  var list = cl.filter(function (c) {
+    if (CLIENT_FILTER.quick === 'ARCHIVED') {
+      if (c.status !== 'ARCHIVED') return false;
+    } else {
+      if (c.status === 'ARCHIVED') return false;
+      if (CLIENT_FILTER.quick === 'LIVE' && (!c.eventState || c.eventState.code !== 'LIVE')) return false;
+      if (CLIENT_FILTER.quick === 'WARN' && c.level !== 'warn' && c.level !== 'down') return false;
+    }
+    if (CLIENT_FILTER.status && c.status !== CLIENT_FILTER.status) return false;
+    if (CLIENT_FILTER.level && c.level !== CLIENT_FILTER.level) return false;
+    if (q && (c.name + ' ' + c.event + ' ' + c.picName + ' ' + c.googleAccount).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+
+  var toolbar =
+    '<div class="toolbar">' +
+      '<input placeholder="Cari klub, event, PIC, atau email..." value="' + esc(CLIENT_FILTER.q) + '" oninput="CLIENT_FILTER.q=this.value;render()">' +
+      '<select onchange="CLIENT_FILTER.quick=this.value;render()">' +
+        '<option value="ALL"' + (CLIENT_FILTER.quick === 'ALL' ? ' selected' : '') + '>Semua Client Aktif</option>' +
+        '<option value="LIVE"' + (CLIENT_FILTER.quick === 'LIVE' ? ' selected' : '') + '>LIVE Hari Ini</option>' +
+        '<option value="WARN"' + (CLIENT_FILTER.quick === 'WARN' ? ' selected' : '') + '>Ada Peringatan / Offline</option>' +
+        '<option value="ARCHIVED"' + (CLIENT_FILTER.quick === 'ARCHIVED' ? ' selected' : '') + '>Arsip Selesai</option>' +
+      '</select>' +
+      '<select onchange="CLIENT_FILTER.status=this.value;render()">' +
+        '<option value="">Semua Status Lisensi</option>' +
+        ['ACTIVE', 'TRIAL', 'GRACE', 'DRAFT', 'SUSPENDED', 'DONE'].map(function (s) {
+          return '<option value="' + s + '"' + (CLIENT_FILTER.status === s ? ' selected' : '') + '>' + s + '</option>';
+        }).join('') +
+      '</select>' +
+    '</div>';
+
+  var cards = list.map(function (c) {
+    var st = c.stats || {};
+    var ev = c.eventState || {};
+    var isLive = ev.code === 'LIVE';
+    return '<div class="c-card" onclick="openDrawer(\'' + esc(c.id) + '\')">' +
+      '<div class="c-card-top">' +
+        '<div>' +
+          '<div class="c-name">' + (isLive ? '<span class="dot-live"></span>' : '') + esc(c.name) + '</div>' +
+          '<div class="c-ev">' + esc(c.event || 'Event belum diisi') + ' \u2022 ' + esc(c.startDate || '?') + '</div>' +
+        '</div>' +
+        '<span class="chip ' + (c.level === 'idle' ? '' : c.level) + '">' + levelLabel(c.level) + '</span>' +
+      '</div>' +
+
+      '<div class="chips">' +
+        '<span class="chip acc">' + esc(ev.label || '') + '</span>' +
+        '<span class="chip">' + esc(c.plan || 'PRO') + '</span>' +
+        '<span class="chip ' + (c.status === 'SUSPENDED' ? 'down' : '') + '">' + esc(c.status) + '</span>' +
+        '<span class="chip ' + (c.payStatus === 'Lunas' ? 'ok' : 'warn') + '">' + esc(c.payStatus || 'Belum bayar') + '</span>' +
+        (c.whiteLabel ? '<span class="chip acc">White-Label</span>' : '') +
+      '</div>' +
+
+      uptimeHtml(c) +
+
+      '<div class="c-metrics-row">' +
+        '<div class="m-col"><span>Kelas</span><b>' + (st.classes || 0) + '</b></div>' +
+        '<div class="m-col"><span>Peserta</span><b>' + (st.participants || 0) + '</b></div>' +
+        '<div class="m-col"><span>Hadir QR</span><b>' + (st.checkedIn || 0) + '</b></div>' +
+        '<div class="m-col"><span>Court Live</span><b style="color:' + ((st.liveCourts || 0) > 0 ? 'var(--acc)' : '#FFF') + '">' + (st.liveCourts || 0) + '</b></div>' +
+      '</div>' +
+
+      '<div class="c-foot">' +
+        '<span>PIC: <b style="color:var(--txt)">' + esc(c.picName || '-') + '</b></span>' +
+        '<span style="color:var(--acc);font-weight:700;">Remote Console →</span>' +
+      '</div>' +
+    '</div>';
+  }).join('') || '<div class="small" style="padding:20px 0;">Tidak ada client yang cocok dengan filter.</div>';
+
+  document.getElementById('viewRoot').innerHTML = toolbar + '<div class="client-grid">' + cards + '</div>';
+}
+
+/* ==================== SLIDE-OVER CONTROL DRAWER ==================== */
+function openDrawer(id) {
+  var c = byId(id);
+  if (!c) return;
+  OPEN_DRAWER_ID = id;
+  var warns = (c.warnings || []).length
+    ? '<div class="banner ' + (c.level === 'down' ? 'bad' : 'warn') + '" style="margin-bottom:0"><div><b>Perhatian:</b><br>' + c.warnings.map(esc).join('<br>') + '</div></div>'
+    : '';
+
+  var links = [];
+  if (c.adminUrl) links.push('<a href="' + esc(c.adminUrl) + '" target="_blank"><button class="sm">' + ICONS.extLink + ' Admin</button></a><button class="sm ghost" onclick="copyText(\'' + esc(c.adminUrl) + '\',\'Link Admin\')">Salin</button>');
+  if (c.viewerUrl) links.push('<a href="' + esc(c.viewerUrl) + '" target="_blank"><button class="sm">' + ICONS.extLink + ' Portal</button></a><button class="sm ghost" onclick="copyText(\'' + esc(c.viewerUrl) + '\',\'Link Portal\')">Salin</button>');
+  if (c.tvUrl) links.push('<a href="' + esc(c.tvUrl) + '" target="_blank"><button class="sm">' + ICONS.extLink + ' GOR TV</button></a>');
+
+  var isSuspended = c.status === 'SUSPENDED';
+
+  document.getElementById('drawerRoot').innerHTML =
+    '<div class="drawer-backdrop" onclick="if(event.target===this)closeDrawer()">' +
+      '<div class="drawer">' +
+        '<div class="drawer-head">' +
+          '<div>' +
+            '<div style="font-size:18px;font-weight:800;color:#FFF">' + esc(c.name) + '</div>' +
+            '<div class="small">' + esc(c.event || '-') + ' \u2022 ID: ' + esc(c.id) + '</div>' +
+          '</div>' +
+          '<button class="sm ghost" onclick="closeDrawer()">Tutup</button>' +
+        '</div>' +
+
+        warns +
+
+        '<div class="sec-box">' +
+          '<div class="small" style="font-weight:700;color:#FFF;margin-bottom:6px">INFORMASI LISENSI & PIC</div>' +
+          '<div class="small">PIC: <b>' + esc(c.picName || '-') + '</b> (' + esc(c.picWa || '-') + ')</div>' +
+          '<div class="small">Akun Google: ' + esc(c.googleAccount || '-') + '</div>' +
+          '<div class="small">Paket: <b>' + esc(c.plan) + '</b> \u2022 Tagihan: <b>' + esc(c.payStatus) + '</b> (' + formatRp(c.price) + ')</div>' +
+          '<div class="small">Lisensi s/d: <b style="color:var(--acc)">' + esc(c.licenseUntil || 'Belum diset') + '</b> ' +
+            '<a href="javascript:void(0)" onclick="extendLicense(\'' + esc(id) + '\',1)" style="color:var(--acc);margin-left:6px">[+1 Hari]</a> ' +
+            '<a href="javascript:void(0)" onclick="extendLicense(\'' + esc(id) + '\',7)" style="color:var(--acc)">[+7 Hari]</a>' +
+          '</div>' +
+          '<div class="small">Versi Code.gs: v' + esc(c.lastVersion || '?') + ' \u2022 Cek terakhir: ' + esc(c.lastCheckAt || '-') + '</div>' +
+        '</div>' +
+
+        (links.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px">' + links.join('') + '</div>' : '') +
+
+        '<div class="small" style="font-weight:700;color:#FFF;margin-top:4px">AKSI KONTROL JARAK JAUH</div>' +
+        '<div class="action-grid">' +
+          '<button class="pri" onclick="showOnboarding(\'' + esc(id) + '\')">' + ICONS.send + ' Paket Akses & WA</button>' +
+          '<button onclick="doCheck(\'' + esc(id) + '\', this)">' + ICONS.refresh + ' Ping & Sinkronisasi</button>' +
+          '<button onclick="doReset(\'' + esc(id) + '\', this)">' + ICONS.key + ' Buat OTP Reset PIN</button>' +
+          '<button onclick="doBranding(\'' + esc(id) + '\', this)">' + ICONS.palette + ' Push Branding</button>' +
+          '<button onclick="doBackup(\'' + esc(id) + '\', this)">' + ICONS.cloud + ' Backup Drive</button>' +
+                    '<button onclick="openClientForm(\'' + esc(id) + '\')">' + ICONS.edit + ' Edit Profil Client</button>' +
+          '<button onclick="showSummary(\'' + esc(id) + '\')">' + ICONS.fileText + ' Ringkasan Teknis</button>' +
+          (c.payStatus !== 'Lunas' && c.picWa ? '<button class="warn-btn" onclick="sendPaymentReminder(\'' + esc(id) + '\')">' + ICONS.bell + ' Tagih Pembayaran WA</button>' : '') +
+          (isSuspended
+            ? '<button class="ok-btn" onclick="toggleSuspend(\'' + esc(id) + '\', false, this)">' + ICONS.unlock + ' Aktifkan Lagi (Lisensi)</button>'
+            : '<button class="danger" onclick="toggleSuspend(\'' + esc(id) + '\', true, this)">' + ICONS.lock + ' Jeda Lisensi (Banner)</button>') +
+        '</div>' +
+      '</div>' +
+    '</div>';
+}
+
+function closeDrawer() {
+  OPEN_DRAWER_ID = null;
+  document.getElementById('drawerRoot').innerHTML = '';
+}
+
+/* ==================== 3. LEADS & BOOKING ==================== */
+function renderLeads(leads) {
+  if (!leads.length) {
+    document.getElementById('viewRoot').innerHTML = '<div class="panel"><div class="small">Belum ada lead booking masuk dari halaman promosi (promotion.html).</div></div>';
+    return;
+  }
+  var strips = leads.map(function (l) {
+    var isNew = l.status === 'NEW';
+    return '<div class="hud-strip">' +
+      '<div style="min-width:220px">' +
+        '<div style="font-weight:800;color:#FFF;display:flex;align-items:center;gap:8px">' +
+          esc(l.name) +
+          '<span class="chip acc">' + esc(l.plan || 'PRO') + '</span>' +
+          '<span class="chip ' + (isNew ? 'warn' : 'ok') + '">' + esc(l.status) + '</span>' +
+        '</div>' +
+        '<div class="small" style="margin-top:3px">' + esc(l.event || 'Event belum diisi') + ' \u2022 Tgl: <b>' + esc(l.eventDate || '-') + '</b> \u2022 Masuk: ' + esc(l.createdAt) + '</div>' +
+        '<div class="small">PIC: <b style="color:var(--txt)">' + esc(l.picName || '-') + '</b> (' + esc(l.picWa) + ')' + (l.notes ? ' \u2022 <i>' + esc(l.notes) + '</i>' : '') + '</div>' +
+      '</div>' +
+      '<div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center">' +
+        (isNew ? '<button class="sm pri" onclick="convertLead(\'' + esc(l.id) + '\', this)">Approve & Buat Client</button>' : '') +
+        (waLink(l.picWa) ? '<a href="' + waLink(l.picWa, 'Halo Kak ' + (l.picName || '') + ', terima kasih telah menghubungi SATSET TECH untuk ' + (l.event || l.name) + '.') + '" target="_blank"><button class="sm">' + ICONS.send + ' Chat WA</button></a>' : '') +
+        (isNew ? '<button class="sm ghost" onclick="ignoreLead(\'' + esc(l.id) + '\')">Abaikan</button>' : '') +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  document.getElementById('viewRoot').innerHTML = '<div class="panel">' + strips + '</div>';
+}
+
+/* ==================== 4. BILLING & REVENUE ==================== */
+function renderBilling(nonArch) {
+  var fin = DATA.finance || { totalRevenue: 0, pendingRevenue: 0 };
+  var strips = nonArch.map(function (c) {
+    var unpaid = c.payStatus !== 'Lunas';
+    return '<div class="hud-strip">' +
+      '<div>' +
+        '<div style="font-weight:800;color:#FFF;display:flex;align-items:center;gap:8px">' +
+          esc(c.name) +
+          '<span class="chip">' + esc(c.plan) + '</span>' +
+          '<span class="chip ' + (unpaid ? 'warn' : 'ok') + '">' + esc(c.payStatus || 'Belum bayar') + '</span>' +
+        '</div>' +
+        '<div class="small" style="margin-top:3px">' + esc(c.event || '-') + ' \u2022 Lisensi aktif s/d: <b style="color:var(--txt)">' + esc(c.licenseUntil || 'Belum diset') + '</b></div>' +
+      '</div>' +
+      '<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">' +
+        '<div style="font-family:ui-monospace,monospace;font-size:15px;font-weight:800;color:' + (unpaid ? 'var(--warn)' : 'var(--ok)') + '">' + formatRp(c.price) + '</div>' +
+        '<div style="display:flex;gap:6px">' +
+          '<button class="sm" onclick="extendLicense(\'' + esc(c.id) + '\', 7)">+7 Hari</button>' +
+          (unpaid && c.picWa ? '<button class="sm warn-btn" onclick="sendPaymentReminder(\'' + esc(c.id) + '\')">' + ICONS.bell + ' Tagih WA</button>' : '') +
+          '<button class="sm ghost" onclick="openClientForm(\'' + esc(c.id) + '\')">Edit</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }).join('') || '<div class="small">Belum ada data tagihan client.</div>';
+
+  document.getElementById('viewRoot').innerHTML =
+    '<div class="kpi-grid" style="grid-template-columns:repeat(2,1fr)">' +
+      '<div class="kpi"><div><div class="kpi-lbl">Total Omzet Lunas</div><div class="kpi-val" style="color:var(--ok)">' + formatRp(fin.totalRevenue) + '</div></div></div>' +
+      '<div class="kpi"><div><div class="kpi-lbl">Tagihan Tertunda / DP</div><div class="kpi-val" style="color:var(--warn)">' + formatRp(fin.pendingRevenue) + '</div></div></div>' +
+    '</div>' +
+    '<div class="panel">' + strips + '</div>';
+}
+
+/* ==================== 5. SETTINGS & BROADCAST ==================== */
+function renderSettings() {
+  var b = DATA.brand || {};
+  document.getElementById('viewRoot').innerHTML =
+    '<div class="panel" style="max-width:740px">' +
+      '<div class="panel-title">Identitas Brand & Target Versi</div>' +
+      '<div class="two">' +
+        '<div><label>Nama Brand Utama</label><input id="s_name" value="' + esc(b.name || 'SATSET TECH') + '"></div>' +
+        '<div><label>Target Versi Code.gs</label><input id="s_ver" value="' + esc(b.latestVersion || DATA.latestVersion) + '"></div>' +
+      '</div>' +
+      '<div class="two">' +
+        '<div><label>Link Landing Page</label><input id="s_url" value="' + esc(b.url || '') + '"></div>' +
+        '<div><label>WhatsApp Admin Utama</label><input id="s_wa" value="' + esc(b.wa || '6287852416747') + '"></div>' +
+      '</div>' +
+      '<label>Link Buku Panduan PDF (Otomatis masuk ke Paket Akses WA)</label>' +
+      '<input id="s_guide" value="' + esc(b.guideUrl || '') + '" placeholder="https://drive.google.com/...">' +
+
+      '<div class="sec-box">' +
+        '<div class="panel-title" style="margin-bottom:6px">Global In-App Broadcast & Maintenance</div>' +
+        '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:4px">' +
+          '<input type="checkbox" id="s_bcActive" style="width:auto" ' + (b.broadcastActive ? 'checked' : '') + '> Aktifkan Banner Pengumuman ke Dashboard Client' +
+        '</label>' +
+        '<input id="s_bcText" value="' + esc(b.broadcastText || '') + '" placeholder="Contoh: Pembaruan sistem v10.6 tersedia, silakan refresh dashboard.">' +
+        '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--bad);margin-top:12px">' +
+          '<input type="checkbox" id="s_maint" style="width:auto" ' + (b.maintenanceMode ? 'checked' : '') + '> Tampilkan Banner Pemeliharaan ke Semua Client (lunak, tidak memutus layanan)' +
+        '</label>' +
+      '</div>' +
+
+      '<div class="sec-box">' +
+        '<div class="panel-title" style="margin-bottom:6px">Keamanan Control Center</div>' +
+        '<div class="two"><div><label>Kata sandi lama</label><input id="pw_old" type="password" autocomplete="current-password"></div>' +
+        '<div><label>Kata sandi baru (min. 12 karakter)</label><input id="pw_new" type="password" autocomplete="new-password"></div></div>' +
+        '<div style="display:flex;gap:8px;margin-top:10px"><button onclick="changePassphrase(this)">Ganti Kata Sandi</button><button class="ghost" onclick="logoutCC()">Keluar</button></div>' +
+      '</div>' +
+
+      '<div style="display:flex;gap:8px;margin-top:16px">' +
+        '<button class="pri" onclick="saveSettings(this)">Simpan Pengaturan</button>' +
+        '<button onclick="broadcastAll(this)">' + ICONS.signal + ' Sync Branding & Broadcast ke Semua Client</button>' +
+      '</div>' +
+    '</div>';
+}
+
+/* ==================== 6. AUDIT LOG ==================== */
+async function renderLogView() {
+  document.getElementById('viewRoot').innerHTML = '<div class="small">Memuat log aktivitas...</div>';
+  try {
+    var rows = await api('ccGetLog', '', 120);
+    var html = rows.length
+      ? rows.map(function (r) {
+          return '<div class="hud-strip" style="padding:9px 14px;margin-bottom:6px">' +
+            '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">' +
+              '<span style="font:700 11px/1 ui-monospace,monospace;color:var(--acc);background:var(--acc-dim);padding:4px 7px;border-radius:5px">' + esc(r.time) + '</span>' +
+              '<b style="color:#FFF">' + esc(r.client) + '</b>' +
+              '<span style="color:var(--txt)">' + esc(r.action) + '</span>' +
+            '</div>' +
+            '<div class="small">' + esc(r.detail) + '</div>' +
+          '</div>';
+        }).join('')
+      : '<div class="small">Belum ada aktivitas tercatat.</div>';
+    document.getElementById('viewRoot').innerHTML = '<div class="panel">' + html + '</div>';
+  } catch (e) {
+    document.getElementById('viewRoot').innerHTML = '<div class="banner bad">' + esc(e.message) + '</div>';
+  }
+}
+
+/* ==================== MODALS & RPC HANDLERS ==================== */
+function openModal(html) {
+  closeModal();
+  var d = document.createElement('div');
+  d.className = 'overlay';
+  d.id = 'ov';
+  d.innerHTML = '<div class="modal">' + html + '</div>';
+  d.addEventListener('mousedown', function (e) { if (e.target === d) closeModal(); });
+  document.getElementById('modalRoot').appendChild(d);
+}
+function closeModal() { var o = document.getElementById('ov'); if (o) o.remove(); }
+
+async function withBusy(btn, fn) {
+  if (btn) btn.disabled = true;
+  try { await fn(); } catch (e) { toast('Gagal: ' + e.message); alert(e.message); }
+  if (btn) btn.disabled = false;
+}
+
+function checkAll() {
+  withBusy(document.getElementById('btnCheckAll'), async function () {
+    var r = await api('ccCheckAll');
+    toast('Ping selesai: ' + r.ok + ' online, ' + r.fail + ' gagal');
+    await load();
+  });
+}
+
+function broadcastAll(btn) {
+  if (!confirm('Kirim konfigurasi Branding & Broadcast ke semua client aktif?')) return;
+  withBusy(btn, async function () {
+    var r = await api('ccBroadcastAll');
+    toast('Sync selesai: ' + r.ok + ' berhasil, ' + r.fail + ' gagal');
+    await load();
+  });
+}
+
+function doCheck(id, btn) {
+  withBusy(btn, async function () {
+    var r = await api('ccCheckClient', id);
+    toast(r.ok ? 'Skrip client online & sinkron' : 'Gagal: ' + r.message);
+    await load();
+  });
+}
+
+function doBackup(id, btn) {
+  if (!confirm('Jalankan backup Google Drive sekarang di akun client ini?')) return;
+  withBusy(btn, async function () {
+    var r = await api('ccBackupNow', id);
+    toast('Backup dibuat: ' + r.name);
+    await load();
+  });
+}
+
+function doBranding(id, btn) {
+  var c = byId(id);
+  if (!confirm('Terapkan branding & broadcast banner ke ' + c.name + '?')) return;
+  withBusy(btn, async function () {
+    var r = await api('ccPushBranding', id);
+    toast('Branding diterapkan: ' + r.brand.name);
+    await load();
+  });
+}
+
+function extendLicense(id, days) {
+  var c = byId(id);
+  if (!confirm('Perpanjang masa lisensi ' + c.name + ' +' + days + ' hari?')) return;
+  withBusy(null, async function () {
+    var r = await api('ccExtendLicense', id, days);
+    toast('Lisensi diperpanjang s/d ' + r.licenseUntil);
+    await load();
+  });
+}
+
+function changePassphrase(btn) {
+  var o = document.getElementById('pw_old').value, n = document.getElementById('pw_new').value;
+  if (!o || !n) return toast('Isi kata sandi lama dan baru');
+  withBusy(btn, async function () {
+    await api('ccChangePassphrase', o, n);
+    document.getElementById('pw_old').value = ''; document.getElementById('pw_new').value = '';
+    toast('Kata sandi diganti');
+  });
+}
+
+function toggleSuspend(id, suspend, btn) {
+  var c = byId(id);
+  if (!confirm(suspend ? 'Jeda lisensi ' + c.name + '?\n\nClient hanya menerima banner pemberitahuan. Layanan TIDAK diputus.' : 'Aktifkan kembali lisensi ' + c.name + '?')) return;
+  withBusy(btn, async function () {
+    await api('ccToggleSuspend', id, suspend);
+    toast(suspend ? 'Lisensi dijeda (banner dikirim)' : 'Lisensi aktif kembali');
+    await load();
+  });
+}
+
+function sendPaymentReminder(id) {
+  var c = byId(id);
+  var msg = 'Halo Kak ' + (c.picName || 'Panitia') + ' (' + c.name + '),\n\n' +
+    'Mengingatkan administrasi sistem turnamen *SATSET TECH* untuk event *' + (c.event || c.name) + '* (' + (c.startDate || '-') + ').\n' +
+    'Status tagihan: *' + (c.payStatus || 'Belum bayar') + '*' + (c.price ? ' (' + formatRp(c.price) + ')' : '') + '.\n\n' +
+    'Mohon konfirmasinya agar lisensi penuh tetap aktif selama turnamen berlangsung. Terima kasih!';
+  openModal(
+    '<h3>Pengingat Tagihan WhatsApp</h3><pre id="remBox">' + esc(msg) + '</pre>' +
+    '<div style="display:flex;gap:8px;margin-top:10px">' +
+      '<a href="' + waLink(c.picWa, msg) + '" target="_blank"><button class="pri">Kirim via WhatsApp</button></a>' +
+      '<button onclick="copyText(document.getElementById(\'remBox\').textContent,\'Pesan\')">Salin</button>' +
+      '<button onclick="closeModal()">Tutup</button>' +
+    '</div>'
+  );
+}
+
+function doReset(id, btn) {
+  var c = byId(id);
+  if (!confirm('Buat kode OTP reset password untuk ' + c.name + '?')) return;
+  withBusy(btn, async function () {
+    var r = await api('ccIssueReset', id);
+    var msg = 'Kode Reset SATSET TECH untuk *' + c.name + '*:\n\n*' + r.code + '*\n\nBerlaku ' + r.minutes + ' menit (1x pakai).';
+    openModal(
+      '<h3>Kode OTP Reset \u2014 ' + esc(c.name) + '</h3>' +
+      '<div class="code" id="codeBox">' + esc(r.code) + '</div>' +
+      '<pre id="msgBox">' + esc(msg) + '</pre>' +
+      '<div style="display:flex;gap:8px;margin-top:10px">' +
+        '<button class="pri" onclick="copyText(document.getElementById(\'codeBox\').textContent,\'Kode OTP\')">Salin Kode</button>' +
+        (waLink(c.picWa) ? '<a href="' + waLink(c.picWa, msg) + '" target="_blank"><button>Kirim WA</button></a>' : '') +
+        '<button onclick="closeModal()">Tutup</button>' +
+      '</div>'
+    );
+  });
+}
+
+function showOnboarding(id) {
+  withBusy(null, async function () {
+    var res = await api('ccGetOnboarding', id);
+    var c = res.client, g = res.global || {};
+    var waPack =
+      'Halo Kak ' + (c.picName || 'Panitia') + ' (' + c.name + ')!\n' +
+      'Berikut paket akses sistem turnamen *SATSET TECH* untuk event *' + (c.event || c.name) + '*:\n\n' +
+      (c.adminUrl ? '1. *Dashboard Admin:*\n' + c.adminUrl + '\n\n' : '') +
+      (c.viewerUrl ? '2. *Portal Penonton & Peserta:*\n' + c.viewerUrl + '\n\n' : '') +
+      (c.tvUrl ? '3. *Layar Display GOR TV:*\n' + c.tvUrl + '\n\n' : '') +
+      (g.guideUrl ? '4. *Buku Panduan PDF:*\n' + g.guideUrl + '\n\n' : '') +
+      'Masa lisensi s/d: *' + (c.licenseUntil || '-') + '*\nSilakan login & segera ganti password bawaan.';
+
+    openModal(
+      '<h3>Paket Akses & Onboarding \u2014 ' + esc(c.name) + '</h3>' +
+      '<label>1. Kunci Server (CC_SECRET)</label><pre id="secBox">' + esc(res.secret) + '</pre>' +
+      '<div style="display:flex;gap:8px"><button class="sm" onclick="copyText(document.getElementById(\'secBox\').textContent,\'CC_SECRET\')">Salin Secret</button>' +
+      '<button class="sm danger" onclick="rotateSecret(\'' + esc(id) + '\')">Rotasi Kunci</button></div>' +
+      '<label>2. Paket Akses WhatsApp PIC</label><pre id="waPackBox">' + esc(waPack) + '</pre>' +
+      '<div style="display:flex;gap:8px;margin-top:10px">' +
+        (waLink(c.picWa) ? '<a href="' + waLink(c.picWa, waPack) + '" target="_blank"><button class="pri">Kirim ke WA PIC</button></a>' : '') +
+        '<button onclick="copyText(document.getElementById(\'waPackBox\').textContent,\'Paket WA\')">Salin Teks</button>' +
+        '<button onclick="closeModal()">Tutup</button>' +
+      '</div>'
+    );
+  });
+}
+
+function rotateSecret(id) {
+  if (!confirm('Ganti CC_SECRET? Skrip client harus diperbarui.')) return;
+  withBusy(null, async function () { await api('ccRotateSecret', id); toast('Kunci baru dibuat'); showOnboarding(id); });
+}
+
+function showSummary(id) {
+  withBusy(null, async function () {
+    var text = await api('ccSupportSummary', id);
+    openModal('<h3>Ringkasan Teknis</h3><pre id="sumBox">' + esc(text) + '</pre><div style="display:flex;gap:8px"><button class="pri" onclick="copyText(document.getElementById(\'sumBox\').textContent,\'Ringkasan\')">Salin</button><button onclick="closeModal()">Tutup</button></div>');
+  });
+}
+
+function convertLead(leadId, btn) {
+  if (!confirm('Approve lead ini dan buat profil client baru?')) return;
+  withBusy(btn, async function () {
+    var r = await api('ccConvertLeadToClient', leadId);
+    toast('Lead dikonversi menjadi Client');
+    VIEW = 'CLIENTS';
+    await load();
+    openClientForm(r.id);
+  });
+}
+
+function ignoreLead(leadId) {
+  if (!confirm('Abaikan lead ini?')) return;
+  withBusy(null, async function () { await api('ccUpdateLeadStatus', leadId, 'IGNORED', ''); toast('Lead diabaikan'); await load(); });
+}
+
+function openClientForm(id) {
+  var c = id ? byId(id) : {
+    name: '', event: '', startDate: '', endDate: '', plan: 'PRO', status: 'DRAFT',
+    picName: '', picWa: '', googleAccount: '', scriptUrl: '', adminUrl: '', viewerUrl: '', tvUrl: '',
+    payStatus: 'Belum bayar', price: '', licenseUntil: '', whiteLabel: false, brandName: '', brandUrl: '', brandWa: '', notes: ''
+  };
+  function f(k, label, type, ph) {
+    return '<div><label>' + label + '</label><input id="f_' + k + '" type="' + (type || 'text') + '" value="' + esc(c[k]) + '" placeholder="' + esc(ph || '') + '"></div>';
+  }
+  function sel(k, label, opts) {
+    return '<div><label>' + label + '</label><select id="f_' + k + '">' +
+      opts.map(function (o) { return '<option value="' + esc(o) + '"' + (c[k] === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') +
+      '</select></div>';
+  }
+  openModal(
+    '<h3>' + (id ? 'Edit Profil Client' : 'Tambah Client Baru') + '</h3>' +
+    f('name', 'Nama Penyelenggara / Klub / EO *', 'text', 'Contoh: PB Garuda') +
+    f('event', 'Nama Turnamen / Event', 'text', 'Contoh: Garuda Open 2026') +
+    '<div class="two">' + f('startDate', 'Tanggal Mulai', 'date') + f('endDate', 'Tanggal Selesai', 'date') + '</div>' +
+    '<div class="two">' +
+      sel('plan', 'Paket Lisensi', ['TRIAL', 'CLUB', 'PRO', 'ENTERPRISE', 'CUSTOM']) +
+      sel('status', 'Status Siklus Hidup', ['DRAFT', 'TRIAL', 'ACTIVE', 'GRACE', 'SUSPENDED', 'DONE']) +
+    '</div>' +
+    '<div class="two">' + f('picName', 'Nama PIC') + f('picWa', 'WhatsApp PIC', 'text', '08xxxxxxxxxx') + '</div>' +
+    f('googleAccount', 'Email Akun Google Script Client', 'text', 'panitia@gmail.com') +
+    f('scriptUrl', 'URL Web App Apps Script (/exec)', 'text', 'https://script.google.com/macros/s/.../exec') +
+    '<div class="two">' + f('adminUrl', 'URL Admin Dashboard') + f('viewerUrl', 'URL Public Viewer') + '</div>' +
+    f('tvUrl', 'URL Display GOR TV') +
+    '<div class="two">' +
+      sel('payStatus', 'Status Pembayaran', ['Belum bayar', 'DP', 'Lunas', 'Gratis / Trial']) +
+      f('price', 'Nominal Paket (Rp)', 'text', '500000') +
+    '</div>' +
+    f('licenseUntil', 'Masa Aktif Lisensi Sampai', 'date') +
+    '<div class="sec-box">' +
+      '<label style="margin-top:0;display:flex;align-items:center;gap:8px;cursor:pointer">' +
+        '<input type="checkbox" id="f_whiteLabel" style="width:auto" ' + (c.whiteLabel ? 'checked' : '') + ' onchange="document.getElementById(\'wlBox\').style.display=this.checked?\'block\':\'none\'"> Aktifkan White-Label' +
+      '</label>' +
+      '<div id="wlBox" style="display:' + (c.whiteLabel ? 'block' : 'none') + '">' +
+        f('brandName', 'Nama Brand Footer') +
+        '<div class="two">' + f('brandUrl', 'Link Brand') + f('brandWa', 'WhatsApp Brand') + '</div>' +
+      '</div>' +
+    '</div>' +
+    '<label>Catatan Internal</label><textarea id="f_notes" rows="2">' + esc(c.notes) + '</textarea>' +
+    '<div style="display:flex;gap:8px;margin-top:16px">' +
+      '<button class="pri" onclick="saveClient(\'' + esc(id || '') + '\', this)">Simpan Data</button>' +
+      '<button onclick="closeModal()">Batal</button>' +
+      (id ? '<button class="danger" style="margin-left:auto" onclick="archiveClient(\'' + esc(id) + '\')">Arsipkan</button>' : '') +
+    '</div>'
+  );
+}
+
+function saveClient(id, btn) {
+  var keys = ['name', 'event', 'startDate', 'endDate', 'plan', 'status', 'picName', 'picWa', 'googleAccount', 'scriptUrl', 'adminUrl', 'viewerUrl', 'tvUrl', 'payStatus', 'price', 'licenseUntil', 'brandName', 'brandUrl', 'brandWa', 'notes'];
+  var o = { id: id || '' };
+  keys.forEach(function (k) { o[k] = document.getElementById('f_' + k).value; });
+  o.whiteLabel = document.getElementById('f_whiteLabel').checked;
+  withBusy(btn, async function () {
+    var r = await api('ccSaveClient', o);
+    closeModal();
+    await load();
+    if (!id && r.secret) showOnboarding(r.id);
+    else toast('Data client tersimpan');
+  });
+}
+
+function archiveClient(id) {
+  if (!confirm('Arsipkan client ini?')) return;
+  withBusy(null, async function () { await api('ccArchiveClient', id); closeModal(); closeDrawer(); await load(); toast('Client diarsipkan'); });
+}
+
+function saveSettings(btn) {
+  withBusy(btn, async function () {
+    await api('ccSaveSettings', {
+      name: document.getElementById('s_name').value,
+      latestVersion: document.getElementById('s_ver').value,
+      url: document.getElementById('s_url').value,
+      wa: document.getElementById('s_wa').value,
+      guideUrl: document.getElementById('s_guide').value,
+      broadcastActive: document.getElementById('s_bcActive').checked,
+      broadcastText: document.getElementById('s_bcText').value,
+      maintenanceMode: document.getElementById('s_maint').checked
+    });
+    await load();
+    toast('Pengaturan global disimpan');
+  });
+}
+
+load();
+setInterval(load, 120000);
+</script>
+</body>
+</html>
